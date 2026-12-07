@@ -1,0 +1,103 @@
+{
+  "info": {
+    "name": "ParaBank REST API",
+    "description": "Manual API checks for ParaBank. Register a user on the website first, then set username and password in the 'ParaBank Demo' environment and run the requests in order (Collection Runner works too).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Login",
+      "event": [{"listen": "test", "script": {"exec": [
+        "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('Response time under 3s', () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+        "const body = pm.response.json();",
+        "pm.test('Customer id is a number', () => pm.expect(body.id).to.be.a('number'));",
+        "pm.environment.set('customerId', body.id);"
+      ]}}],
+      "request": {"method": "GET", "header": [{"key": "Accept", "value": "application/json"}],
+        "url": "{{baseUrl}}/login/{{username}}/{{password}}"}
+    },
+    {
+      "name": "2. Get customer accounts",
+      "event": [{"listen": "test", "script": {"exec": [
+        "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+        "const accounts = pm.response.json();",
+        "pm.test('At least one account', () => pm.expect(accounts.length).to.be.above(0));",
+        "pm.test('Account fields present', () => pm.expect(accounts[0]).to.include.all.keys('id', 'customerId', 'type', 'balance'));",
+        "pm.environment.set('accountId', accounts[0].id);"
+      ]}}],
+      "request": {"method": "GET", "header": [{"key": "Accept", "value": "application/json"}],
+        "url": "{{baseUrl}}/customers/{{customerId}}/accounts"}
+    },
+    {
+      "name": "3. Create savings account",
+      "event": [{"listen": "test", "script": {"exec": [
+        "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+        "const body = pm.response.json();",
+        "pm.test('Type is SAVINGS', () => pm.expect(body.type).to.eql('SAVINGS'));",
+        "pm.environment.set('newAccountId', body.id);"
+      ]}}],
+      "request": {"method": "POST", "header": [{"key": "Accept", "value": "application/json"}],
+        "url": {"raw": "{{baseUrl}}/createAccount?customerId={{customerId}}&newAccountType=1&fromAccountId={{accountId}}",
+          "host": ["{{baseUrl}}"], "path": ["createAccount"],
+          "query": [{"key": "customerId", "value": "{{customerId}}"}, {"key": "newAccountType", "value": "1"},
+                    {"key": "fromAccountId", "value": "{{accountId}}"}]}}
+    },
+    {
+      "name": "4. Transfer funds",
+      "event": [{"listen": "test", "script": {"exec": [
+        "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('Confirmation text', () => pm.expect(pm.response.text()).to.include('Successfully transferred'));"
+      ]}}],
+      "request": {"method": "POST", "header": [{"key": "Accept", "value": "application/json"}],
+        "url": {"raw": "{{baseUrl}}/transfer?fromAccountId={{accountId}}&toAccountId={{newAccountId}}&amount=25",
+          "host": ["{{baseUrl}}"], "path": ["transfer"],
+          "query": [{"key": "fromAccountId", "value": "{{accountId}}"}, {"key": "toAccountId", "value": "{{newAccountId}}"},
+                    {"key": "amount", "value": "25"}]}}
+    },
+    {
+      "name": "5. Account transactions",
+      "event": [{"listen": "test", "script": {"exec": [
+        "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+        "const tx = pm.response.json();",
+        "pm.test('Credit of 25 recorded', () => pm.expect(tx.some(t => t.type === 'Credit' && t.amount === 25)).to.be.true);"
+      ]}}],
+      "request": {"method": "GET", "header": [{"key": "Accept", "value": "application/json"}],
+        "url": "{{baseUrl}}/accounts/{{newAccountId}}/transactions"}
+    },
+    {
+      "name": "6. Bill pay",
+      "event": [{"listen": "test", "script": {"exec": [
+        "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('Payee name returned', () => pm.expect(pm.response.json().payeeName).to.eql('City Electricity'));"
+      ]}}],
+      "request": {"method": "POST",
+        "header": [{"key": "Accept", "value": "application/json"}, {"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"name\": \"City Electricity\",\n  \"address\": {\"street\": \"1 Power St\", \"city\": \"Pune\", \"state\": \"MH\", \"zipCode\": \"411039\"},\n  \"phoneNumber\": \"9876543210\",\n  \"accountNumber\": 12345\n}"},
+        "url": {"raw": "{{baseUrl}}/billpay?accountId={{accountId}}&amount=15",
+          "host": ["{{baseUrl}}"], "path": ["billpay"],
+          "query": [{"key": "accountId", "value": "{{accountId}}"}, {"key": "amount", "value": "15"}]}}
+    },
+    {
+      "name": "7. Request loan",
+      "event": [{"listen": "test", "script": {"exec": [
+        "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+        "pm.test('Decision returned', () => pm.expect(pm.response.json()).to.have.property('approved'));"
+      ]}}],
+      "request": {"method": "POST", "header": [{"key": "Accept", "value": "application/json"}],
+        "url": {"raw": "{{baseUrl}}/requestLoan?customerId={{customerId}}&amount=1000&downPayment=200&fromAccountId={{accountId}}",
+          "host": ["{{baseUrl}}"], "path": ["requestLoan"],
+          "query": [{"key": "customerId", "value": "{{customerId}}"}, {"key": "amount", "value": "1000"},
+                    {"key": "downPayment", "value": "200"}, {"key": "fromAccountId", "value": "{{accountId}}"}]}}
+    },
+    {
+      "name": "8. Login with wrong password (negative)",
+      "event": [{"listen": "test", "script": {"exec": [
+        "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+        "pm.test('Error text', () => pm.expect(pm.response.text()).to.include('Invalid username and/or password'));"
+      ]}}],
+      "request": {"method": "GET", "header": [{"key": "Accept", "value": "application/json"}],
+        "url": "{{baseUrl}}/login/{{username}}/wrong-password"}
+    }
+  ]
+}
