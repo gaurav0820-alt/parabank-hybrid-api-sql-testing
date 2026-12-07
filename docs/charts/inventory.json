@@ -1,0 +1,18 @@
+{
+  "total": 38,
+  "by_layer": {
+    "API (Requests)": 17,
+    "Hybrid UI + API": 3,
+    "UI (Selenium)": 18
+  },
+  "by_area": {
+    "Login / logout": 5,
+    "Customer data": 1,
+    "Accounts & balances": 7,
+    "API performance": 3,
+    "Transfers": 8,
+    "Bill pay": 4,
+    "Loans": 4,
+    "Registration": 6
+  }
+}
