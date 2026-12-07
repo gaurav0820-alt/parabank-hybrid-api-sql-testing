@@ -1,0 +1,31 @@
+name: Tests
+
+# Start from the Actions tab ("Run workflow") and pick a suite.
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: "pytest marker to run"
+        default: "api"
+        type: choice
+        options: [api, smoke, ui, e2e]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run tests
+        run: pytest -m "${{ inputs.suite }}" --headless
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            reports/
+            logs/
